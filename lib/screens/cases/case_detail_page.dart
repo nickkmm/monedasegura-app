@@ -279,7 +279,9 @@ class _WhyFlaggedCard extends StatelessWidget {
               ),
               ScoreBar(
                 score: view.score,
-                suffix: view.degraded ? ' · solo reglas' : ' · modelo v5',
+                suffix: view.degraded
+                    ? ' · solo reglas'
+                    : ' · modelo ${view.decision.modelVersion ?? '—'}',
               ),
             ],
           ),
