@@ -89,6 +89,25 @@ void main() {
     expect(_inRow(last, '—'), findsOneWidget);
   });
 
+  testWidgets('the order pill switches to newest first and back', (
+    tester,
+  ) async {
+    final store = await _pumpQueue(tester);
+    final byRisk = _shownIds(tester);
+
+    await _tap(tester, find.text('Orden: riesgo'));
+    final newest = [...store.openCases]
+      ..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+    expect(_shownIds(tester), [for (final c in newest) c.shortId]);
+    expect(
+      find.text('Mostrando 9 de 9 · más recientes primero'),
+      findsOneWidget,
+    );
+
+    await _tap(tester, find.text('Orden: más recientes'));
+    expect(_shownIds(tester), byRisk);
+  });
+
   testWidgets('the tabs switch the listed cases', (tester) async {
     final store = await _pumpQueue(tester);
 
