@@ -3,5 +3,5 @@
 # monedasegura-infra/docker-compose.yml. Runs from nginx's /docker-entrypoint.d/.
 set -e
 cat > /usr/share/nginx/html/config.json <<JSON
-{ "apiBaseUrl": "${API_BASE_URL:-http://localhost:8080/api/v1}" }
+{ "apiBaseUrl": "${API_BASE_URL:-/api/v1}" }
 JSON

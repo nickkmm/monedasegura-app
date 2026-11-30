@@ -930,6 +930,92 @@ class AppStore extends ChangeNotifier {
     );
   }
 
+  // Async API. Screens call these. Here they wrap the in-memory operations;
+  // ApiAppStore overrides them with calls to the decision-service. Errors
+  // arrive as a failed Future of DomainError.
+
+  /// Reloads from the backend; nothing to do in memory.
+  Future<void> refresh() async {}
+
+  /// Loads one case's full detail into the cache; nothing to do in memory.
+  Future<void> loadCase(String caseId) async {}
+
+  /// Loads one rule with all its versions; nothing to do in memory.
+  Future<void> loadRule(String ruleId) async {}
+
+  Future<AppUser?> signInAsync(String email, String password) async =>
+      signIn(email, password);
+
+  Future<void> takeCaseAsync(String caseId) async => takeCase(caseId);
+
+  Future<void> resolveCaseAsync(
+    String caseId,
+    CaseLabel label, {
+    String? notes,
+  }) async => resolveCase(caseId, label, notes: notes);
+
+  Future<ModelVersion> retrainNowAsync() async => retrainNow();
+
+  Future<RuleView> createRuleAsync({
+    required String code,
+    required String name,
+    String description = '',
+    required List<Condition> conditions,
+    required RuleAction action,
+  }) async => createRule(
+    code: code,
+    name: name,
+    description: description,
+    conditions: conditions,
+    action: action,
+  );
+
+  Future<RuleVersion> createVersionAsync(String ruleId) async =>
+      createVersion(ruleId);
+
+  Future<void> updateDraftAsync(
+    String ruleId,
+    int version, {
+    required List<Condition> conditions,
+    required RuleAction action,
+  }) async =>
+      updateDraft(ruleId, version, conditions: conditions, action: action);
+
+  Future<void> deleteDraftAsync(String ruleId, int version) async =>
+      deleteDraft(ruleId, version);
+
+  Future<void> startShadowAsync(String ruleId, int version) async =>
+      startShadow(ruleId, version);
+
+  Future<Backtest> runBacktestAsync(String ruleId, int version) async =>
+      runBacktest(ruleId, version);
+
+  Future<void> submitForApprovalAsync(String ruleId, int version) async =>
+      submitForApproval(ruleId, version);
+
+  Future<void> approveAsync(String ruleId, int version) async =>
+      approve(ruleId, version);
+
+  Future<void> rejectAsync(String ruleId, int version, String reason) async =>
+      reject(ruleId, version, reason);
+
+  Future<int> startRunAsync() async => startRun();
+
+  Future<Customer> createOriginationCustomerAsync() async =>
+      createOriginationCustomer();
+
+  Future<SimulationEvent> simulateOneAsync({
+    required Scenario scenario,
+    required String customerId,
+    required int runNumber,
+    required int index,
+  }) async => simulateOne(
+    scenario: scenario,
+    customerId: customerId,
+    runNumber: runNumber,
+    index: index,
+  );
+
   // Neither helper notifies: the public operation that calls them does.
 
   @protected

@@ -98,7 +98,9 @@ class RuleEditorPage extends StatelessWidget {
   final VoidCallback onAddCondition;
   final ValueChanged<RuleAction> onActionChanged;
   final VoidCallback onSaveDraft;
-  final VoidCallback onDiscardDraft;
+
+  /// `null` hides the discard action (the API cannot delete a draft).
+  final VoidCallback? onDiscardDraft;
   final VoidCallback onCreateRule;
 
   /// The new-rule fields and their errors.
@@ -649,7 +651,9 @@ class _ApprovalCard extends StatelessWidget {
   final ValueChanged<String> onReject;
   final VoidCallback onNewVersion;
   final VoidCallback onSaveDraft;
-  final VoidCallback onDiscardDraft;
+
+  /// `null` hides the discard action (the API cannot delete a draft).
+  final VoidCallback? onDiscardDraft;
 
   String _createdMeta() {
     final date = formatDayMonth(version.createdAt);
@@ -711,7 +715,7 @@ class _ApprovalCard extends StatelessWidget {
       context: context,
       builder: (_) => const _DiscardDialog(),
     );
-    if (confirmed ?? false) onDiscardDraft();
+    if (confirmed ?? false) onDiscardDraft?.call();
   }
 
   /// The lifecycle action for users with `RULE_WRITE`, if this version has one.
@@ -751,7 +755,7 @@ class _ApprovalCard extends StatelessWidget {
             expand: true,
             onPressed: dirty ? onSaveDraft : null,
           ),
-          if (version.rejectionReason == null)
+          if (version.rejectionReason == null && onDiscardDraft != null)
             AppButton(
               label: 'Descartar borrador',
               variant: AppButtonVariant.danger,

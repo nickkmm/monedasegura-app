@@ -17,19 +17,38 @@ class ModelsScreen extends StatefulWidget {
 }
 
 class _ModelsScreenState extends State<ModelsScreen> {
-  void _retrain() {
+  bool _retraining = false;
+
+  Future<void> _retrain() async {
+    if (_retraining) return;
     final messenger = ScaffoldMessenger.of(context);
+    final store = AppScope.read(context);
+    setState(() => _retraining = true);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Reentrenando el modelo…')),
+    );
     final ModelVersion created;
     try {
-      created = AppScope.read(context).retrainNow();
-    } on DomainError {
+      created = await store.retrainNowAsync();
+    } on DomainError catch (error) {
+      if (!mounted) return;
+      setState(() => _retraining = false);
+      messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo reentrenar: no hay un modelo activo.'),
+        SnackBar(
+          content: Text(
+            error.code == 'conflict'
+                ? 'No se pudo reentrenar: ya hay un entrenamiento en curso o '
+                      'no hay un modelo activo.'
+                : 'No se pudo reentrenar el modelo.',
+          ),
         ),
       );
       return;
     }
+    if (!mounted) return;
+    setState(() => _retraining = false);
+    messenger.hideCurrentSnackBar();
     final message = created.status == ModelStatus.ACTIVE
         ? '${created.version} entrenado y activado.'
         : '${created.version} quedó como candidato: no pasó el control de '
@@ -51,7 +70,9 @@ class _ModelsScreenState extends State<ModelsScreen> {
         reviewThreshold: thresholds.review,
         blockThreshold: thresholds.block,
         now: store.now,
-        onRetrain: store.can(PermissionCode.MODEL_TRAIN) ? _retrain : null,
+        onRetrain: store.can(PermissionCode.MODEL_TRAIN) && !_retraining
+            ? _retrain
+            : null,
       ),
     );
   }

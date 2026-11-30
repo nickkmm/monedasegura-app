@@ -16,5 +16,6 @@ RUN flutter build web --release
 # Runtime stage: static files served by nginx; config.json is written at container start.
 FROM nginx:1.31.2-alpine
 COPY --from=build /src/build/web /usr/share/nginx/html
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/40-runtime-config.sh /docker-entrypoint.d/40-runtime-config.sh
 EXPOSE 80

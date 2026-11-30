@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
 import '../../app/nav_destination.dart';
+import '../../data/domain_error.dart';
 import '../../data/models/models.dart';
 import '../../widgets/widgets.dart';
 import 'simulator_page.dart';
@@ -26,20 +27,28 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
   );
 
   Scenario _scenario = Scenario.ATO;
-  late String _customerId;
+  String _customerId = '';
   String? _countError;
   int? _runNumber;
   int _runTotal = 0;
   List<SimulationEvent> _events = const [];
   RunState _state = RunState.idle;
   Timer? _timer;
+  bool _starting = false;
+  bool _inFlight = false;
 
   @override
   void initState() {
     super.initState();
-    _customerId = AppScope.read(context).customers
-        .firstWhere((c) => c.maskedName == 'Sofía V.')
-        .id;
+    final customers = AppScope.read(context).customers;
+    if (customers.isNotEmpty) {
+      _customerId = customers
+          .firstWhere(
+            (c) => c.maskedName == 'Sofía V.',
+            orElse: () => customers.first,
+          )
+          .id;
+    }
   }
 
   @override
@@ -49,46 +58,82 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
     super.dispose();
   }
 
-  void _start() {
+  Future<void> _start() async {
+    if (_starting || _state == RunState.running) return;
     final count = int.tryParse(_countController.text.trim());
     if (count == null || count < 1 || count > _maxCount) {
       setState(() => _countError = 'Escribe un número entre 1 y 50.');
       return;
     }
     final store = AppScope.read(context);
-    setState(() {
-      _countError = null;
-      _events = const [];
-      _runTotal = count;
-      _state = RunState.running;
-      _runNumber = store.startRun();
-      if (_scenario == Scenario.ORIGINATION) {
-        _customerId = store.createOriginationCustomer().id;
-      }
-    });
-    _timer = Timer.periodic(_tick, (_) => _onTick());
+    final messenger = ScaffoldMessenger.of(context);
+    _starting = true;
+    try {
+      final runNumber = await store.startRunAsync();
+      final customerId = _scenario == Scenario.ORIGINATION
+          ? (await store.createOriginationCustomerAsync()).id
+          : _customerId;
+      if (!mounted) return;
+      _timer?.cancel();
+      setState(() {
+        _countError = null;
+        _events = const [];
+        _runTotal = count;
+        _state = RunState.running;
+        _runNumber = runNumber;
+        _customerId = customerId;
+      });
+      _timer = Timer.periodic(_tick, (_) => _onTick());
+    } on DomainError {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo iniciar la simulación.')),
+      );
+    } finally {
+      _starting = false;
+    }
   }
 
-  void _onTick() {
+  Future<void> _onTick() async {
+    // A tick that comes while the previous request is pending is skipped.
+    if (_inFlight || _state != RunState.running) return;
     final store = AppScope.read(context);
     // Signing out clears the user before the route changes.
     if (!store.can(PermissionCode.SIMULATOR_RUN)) {
       _timer?.cancel();
       return;
     }
-    final event = store.simulateOne(
-      scenario: _scenario,
-      customerId: _customerId,
-      runNumber: _runNumber!,
-      index: _events.length,
-    );
-    setState(() {
-      _events = [event, ..._events];
-      if (_events.length == _runTotal) {
-        _timer?.cancel();
-        _state = RunState.finished;
+    final messenger = ScaffoldMessenger.of(context);
+    final runNumber = _runNumber!;
+    _inFlight = true;
+    try {
+      final event = await store.simulateOneAsync(
+        scenario: _scenario,
+        customerId: _customerId,
+        runNumber: runNumber,
+        index: _events.length,
+      );
+      // Stopped, left or restarted while the request was pending.
+      if (!mounted || _state != RunState.running || _runNumber != runNumber) {
+        return;
       }
-    });
+      setState(() {
+        _events = [event, ..._events];
+        if (_events.length == _runTotal) {
+          _timer?.cancel();
+          _state = RunState.finished;
+        }
+      });
+    } on DomainError {
+      if (!mounted) return;
+      _timer?.cancel();
+      setState(() => _state = RunState.stopped);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo simular la transacción.')),
+      );
+    } finally {
+      _inFlight = false;
+    }
   }
 
   void _stop() {

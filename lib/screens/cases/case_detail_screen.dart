@@ -27,17 +27,39 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
   final TextEditingController _notes = TextEditingController();
   CaseLabel? _selectedLabel;
   bool _initialized = false;
+  bool _busy = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
     _initialized = true;
-    final view = AppScope.read(context).caseById(widget.caseId);
-    if (view != null && view.status == CaseStatus.RESOLVED) {
+    final store = AppScope.read(context);
+    final view = store.caseById(widget.caseId);
+    if (view != null) {
+      _prefill(view);
+    }
+    // Fetches the case (a deep link may open it before it is cached).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load(view == null));
+  }
+
+  void _prefill(CaseView view) {
+    if (view.status == CaseStatus.RESOLVED) {
       _selectedLabel = view.label;
       _notes.text = view.fraudCase.notes ?? '';
     }
+  }
+
+  Future<void> _load(bool prefill) async {
+    if (!mounted) return;
+    try {
+      await AppScope.read(context).loadCase(widget.caseId);
+    } on DomainError {
+      return; // The empty state already says the case was not found.
+    }
+    if (!mounted || !prefill) return;
+    final view = AppScope.read(context).caseById(widget.caseId);
+    if (view != null) setState(() => _prefill(view));
   }
 
   @override
@@ -48,21 +70,44 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
 
   void _back() => Navigator.of(context).pushReplacementNamed(AppRoutes.cases);
 
-  void _take(String id) => AppScope.read(context).takeCase(id);
+  Future<void> _take(String id) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await AppScope.read(context).takeCaseAsync(id);
+    } on DomainError {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('No se pudo tomar el caso')));
+    } finally {
+      _busy = false;
+    }
+  }
 
-  void _save(CaseView view) {
+  Future<void> _save(CaseView view) async {
+    if (_busy) return;
+    _busy = true;
     final store = AppScope.read(context);
     final label = _selectedLabel!;
     final notes = _notes.text.trim();
     try {
-      if (view.status == CaseStatus.OPEN) store.takeCase(view.id);
-      store.resolveCase(view.id, label, notes: notes.isEmpty ? null : notes);
+      if (view.status == CaseStatus.OPEN) await store.takeCaseAsync(view.id);
+      await store.resolveCaseAsync(
+        view.id,
+        label,
+        notes: notes.isEmpty ? null : notes,
+      );
     } on DomainError {
+      _busy = false;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo guardar la etiqueta')),
       );
       return;
     }
+    _busy = false;
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pushReplacementNamed(AppRoutes.cases);
     messenger.showSnackBar(
