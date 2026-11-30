@@ -39,9 +39,8 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     final AppUser? user;
     try {
-      user = await AppScope.read(
-        context,
-      ).signInAsync(_email.text, _password.text);
+      user = await AppScope.read(context)
+          .signInAsync(_email.text, _password.text);
     } on DomainError {
       if (!mounted) return;
       setState(() {

@@ -89,7 +89,9 @@ Decision decisionFromJson(Json json) => Decision(
     for (final entry in asJson(json['features'] ?? const {}).entries)
       if (entry.value != null) entry.key: entry.value as Object,
   },
-  ruleHits: [for (final hit in asJsonList(json['ruleHits'])) ruleHitFromJson(hit)],
+  ruleHits: [
+    for (final hit in asJsonList(json['ruleHits'])) ruleHitFromJson(hit),
+  ],
   latencyMs: toInt(json['latencyMs'] ?? 0),
   decidedAt: parseTime(json['decidedAt']),
   caseId: json['caseId'] as String?,
