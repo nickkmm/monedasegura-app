@@ -186,6 +186,35 @@ class MockSeed {
   final DashboardMetrics metrics;
   final int simulationRunCount = 17;
 
+  /// No records at all: the starting point of the API-backed store.
+  static MockSeed empty(DateTime now) => MockSeed._(
+    users: const [],
+    customers: const [],
+    devices: const [],
+    transactions: const [],
+    decisions: const [],
+    cases: const [],
+    rules: const [],
+    models: const [],
+    metrics: emptyMetrics(now),
+  );
+
+  /// Zero decisions over the last 24 h, with 24 empty hourly buckets.
+  static DashboardMetrics emptyMetrics(DateTime now) => DashboardMetrics(
+    from: now.subtract(const Duration(hours: 24)),
+    to: now,
+    decisions: 0,
+    verdicts: {for (final verdict in Verdict.values) verdict: 0},
+    latencyP50: 0,
+    latencyP95: 0,
+    latencyP99: 0,
+    degradedRate: 0,
+    openCases: 0,
+    alerts: const [],
+    previousDecisions: 0,
+    hourly: List.filled(24, const HourBucket(approve: 0, review: 0, block: 0)),
+  );
+
   static MockSeed build(DateTime now) {
     final customers = _buildCustomers();
     final rules = _buildRules(now);
