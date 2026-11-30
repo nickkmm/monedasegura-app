@@ -1004,11 +1004,14 @@ class AppStore extends ChangeNotifier {
   Future<Customer> createOriginationCustomerAsync() async =>
       createOriginationCustomer();
 
+  /// [runTotal] is how many events the run asks for in all; the API store
+  /// uses it to request a NORMAL run in one call (the in-memory one ignores it).
   Future<SimulationEvent> simulateOneAsync({
     required Scenario scenario,
     required String customerId,
     required int runNumber,
     required int index,
+    int runTotal = 1,
   }) async => simulateOne(
     scenario: scenario,
     customerId: customerId,

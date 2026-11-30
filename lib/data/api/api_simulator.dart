@@ -20,6 +20,7 @@ import 'json_simulator.dart';
 /// returns is the real one, and queues its events for the first ticks.
 mixin ApiSimulator on ApiStoreBase {
   static const int _pageSize = 100; // the contract's maximum `size`
+  static const int _maxRunCount = 50; // the contract's maximum `count`
 
   List<Customer> _customers = const [];
   int _runCounter = 0;
@@ -99,12 +100,23 @@ mixin ApiSimulator on ApiStoreBase {
     required String customerId,
     required int runNumber,
     required int index,
+    int runTotal = 1,
   }) async {
     _requireSimulator();
     final origination = scenario == Scenario.ORIGINATION;
     final key = _key(scenario, origination ? null : customerId, runNumber);
     if (_pendingKey != key || _pending.isEmpty) {
-      final result = await _run(scenario, origination ? null : customerId);
+      // NORMAL asks for the rest of the run in one call: the backend spaces
+      // one call's transactions 15 minutes apart, while separate calls all
+      // land at "now" and trip VELOCITY_1H.
+      final count = scenario == Scenario.NORMAL
+          ? (runTotal - index).clamp(1, _maxRunCount)
+          : 1;
+      final result = await _run(
+        scenario,
+        origination ? null : customerId,
+        count: count,
+      );
       _queue(key, result.events);
     }
     if (_pending.isEmpty) {
@@ -120,8 +132,9 @@ mixin ApiSimulator on ApiStoreBase {
 
   Future<({Customer customer, List<SimulationEvent> events})> _run(
     Scenario scenario,
-    String? customerId,
-  ) async {
+    String? customerId, {
+    int count = 1,
+  }) async {
     final result = simulationResultFromJson(
       asJson(
         await client.post(
@@ -129,7 +142,7 @@ mixin ApiSimulator on ApiStoreBase {
           body: {
             'scenario': scenario.code,
             'customerId': ?customerId,
-            'count': 1,
+            'count': count,
           },
         ),
       ),

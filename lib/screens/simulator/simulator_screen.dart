@@ -112,6 +112,7 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
         customerId: _customerId,
         runNumber: runNumber,
         index: _events.length,
+        runTotal: _runTotal,
       );
       // Stopped, left or restarted while the request was pending.
       if (!mounted || _state != RunState.running || _runNumber != runNumber) {
