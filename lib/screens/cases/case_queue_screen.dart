@@ -22,6 +22,7 @@ class _CaseQueueScreenState extends State<CaseQueueScreen> {
 
   int tab = 0;
   Verdict? verdictFilter;
+  bool recentFirst = false;
   int page = 0;
 
   void _openCase(CaseView caseView) {
@@ -41,6 +42,10 @@ class _CaseQueueScreenState extends State<CaseQueueScreen> {
       for (final view in lists[tab])
         if (verdictFilter == null || view.verdict == verdictFilter) view,
     ];
+    // The store lists by risk; newest first is a view choice of this screen.
+    if (recentFirst) {
+      filtered.sort((a, b) => b.openedAt.compareTo(a.openedAt));
+    }
     final start = page * _pageSize;
     final rows = filtered.sublist(
       math.min(start, filtered.length),
@@ -79,6 +84,11 @@ class _CaseQueueScreenState extends State<CaseQueueScreen> {
         onPrevious: () => setState(() => page--),
         onNext: () => setState(() => page++),
         onOpenCase: _openCase,
+        recentFirst: recentFirst,
+        onToggleOrder: () => setState(() {
+          recentFirst = !recentFirst;
+          page = 0;
+        }),
       ),
     );
   }

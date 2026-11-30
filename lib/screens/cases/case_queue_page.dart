@@ -28,6 +28,8 @@ class CaseQueuePage extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     required this.onOpenCase,
+    this.recentFirst = false,
+    this.onToggleOrder,
   });
 
   final List<String> tabLabels;
@@ -44,6 +46,12 @@ class CaseQueuePage extends StatelessWidget {
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final ValueChanged<CaseView> onOpenCase;
+
+  /// True when [rows] are newest first instead of by risk.
+  final bool recentFirst;
+
+  /// Switches between the risk order and newest first; null hides the pill.
+  final VoidCallback? onToggleOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +83,13 @@ class CaseQueuePage extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.lg),
             _VerdictFilter(value: verdictFilter, onChanged: onVerdictFilter),
+            if (onToggleOrder != null) ...[
+              const SizedBox(width: AppSpacing.lg),
+              FilterPill(
+                label: recentFirst ? 'Orden: más recientes' : 'Orden: riesgo',
+                onTap: onToggleOrder,
+              ),
+            ],
             const SizedBox(width: AppSpacing.lg),
             const FilterPill(label: 'Score ≥ 0,60'),
             const SizedBox(width: AppSpacing.lg),
@@ -92,7 +107,8 @@ class CaseQueuePage extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Mostrando $shownCount de $totalCount · ordenados por riesgo',
+                'Mostrando $shownCount de $totalCount · '
+                '${recentFirst ? 'más recientes primero' : 'ordenados por riesgo'}',
                 style: AppTextStyles.caption.copyWith(
                   color: AppColors.textTertiary,
                 ),
