@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_scope.dart';
 import '../../app/nav_destination.dart';
 import '../../app/routes.dart';
+import '../../data/api/api_store_base.dart';
 import '../../data/app_store.dart';
 import '../../data/domain_error.dart';
 import '../../data/format.dart';
@@ -96,15 +97,22 @@ class _RuleEditorScreenState extends State<RuleEditorScreen> {
       setState(() => _attempted = true);
       return;
     }
-    _act((s) {
-      s.updateDraft(ruleId, version, conditions: _conditions, action: _action);
+    _act((s) async {
+      await s.updateDraftAsync(
+        ruleId,
+        version,
+        conditions: _conditions,
+        action: _action,
+      );
+      if (!mounted) return;
       setState(() => _seeded = null);
     });
   }
 
   void _discardDraft(String ruleId, int version) {
-    _act((s) {
-      s.deleteDraft(ruleId, version);
+    _act((s) async {
+      await s.deleteDraftAsync(ruleId, version);
+      if (!mounted) return;
       final remaining = s.ruleById(ruleId);
       if (remaining == null) {
         _back();
@@ -131,14 +139,15 @@ class _RuleEditorScreenState extends State<RuleEditorScreen> {
       _attempted = true;
     });
     if (_codeError != null || _nameError != null || !_complete) return;
-    _act((s) {
-      final view = s.createRule(
+    _act((s) async {
+      final view = await s.createRuleAsync(
         code: code,
         name: name,
         description: _description.text.trim(),
         conditions: _conditions,
         action: _action,
       );
+      if (!mounted) return;
       Navigator.of(context)
           .pushReplacementNamed(AppRoutes.ruleEditor(view.rule.id));
     });
@@ -156,7 +165,7 @@ class _RuleEditorScreenState extends State<RuleEditorScreen> {
   }) {
     final ruleId = view?.rule.id;
     final number = version?.version;
-    void onVersion(void Function(AppStore s, String id, int n) action) {
+    void onVersion(Future<void> Function(AppStore s, String id, int n) action) {
       if (ruleId != null && number != null) {
         _act((s) => action(s, ruleId, number));
       }
@@ -172,15 +181,17 @@ class _RuleEditorScreenState extends State<RuleEditorScreen> {
       canApprove: canApprove,
       onBack: _back,
       onSelectVersion: (n) => setState(() => _selected = n),
-      onStartShadow: () => onVersion((s, id, n) => s.startShadow(id, n)),
-      onRunBacktest: () => onVersion((s, id, n) => s.runBacktest(id, n)),
-      onSubmit: () => onVersion((s, id, n) => s.submitForApproval(id, n)),
-      onApprove: () => onVersion((s, id, n) => s.approve(id, n)),
-      onReject: (reason) => onVersion((s, id, n) => s.reject(id, n, reason)),
+      onStartShadow: () => onVersion((s, id, n) => s.startShadowAsync(id, n)),
+      onRunBacktest: () => onVersion((s, id, n) => s.runBacktestAsync(id, n)),
+      onSubmit: () => onVersion((s, id, n) => s.submitForApprovalAsync(id, n)),
+      onApprove: () => onVersion((s, id, n) => s.approveAsync(id, n)),
+      onReject: (reason) =>
+          onVersion((s, id, n) => s.rejectAsync(id, n, reason)),
       onNewVersion: () {
         if (ruleId == null) return;
-        _act((s) {
-          final created = s.createVersion(ruleId);
+        _act((s) async {
+          final created = await s.createVersionAsync(ruleId);
+          if (!mounted) return;
           setState(() => _selected = created.version);
         });
       },
@@ -205,9 +216,14 @@ class _RuleEditorScreenState extends State<RuleEditorScreen> {
       onSaveDraft: () {
         if (ruleId != null && number != null) _saveDraft(ruleId, number);
       },
-      onDiscardDraft: () {
-        if (ruleId != null && number != null) _discardDraft(ruleId, number);
-      },
+      // The API cannot delete a draft, so the action is hidden there.
+      onDiscardDraft: AppScope.read(context) is ApiStoreBase
+          ? null
+          : () {
+              if (ruleId != null && number != null) {
+                _discardDraft(ruleId, number);
+              }
+            },
       onCreateRule: _createRule,
       codeController: _code,
       nameController: _name,
@@ -225,14 +241,22 @@ class _RuleEditorScreenState extends State<RuleEditorScreen> {
 
   void _back() => Navigator.of(context).pushReplacementNamed(AppRoutes.rules);
 
+  /// Whether a store call is in flight; taps are ignored meanwhile.
+  bool _busy = false;
+
   /// Runs [action] on the store; a [DomainError] only shows a message.
-  void _act(void Function(AppStore store) action) {
+  Future<void> _act(Future<void> Function(AppStore store) action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      action(AppScope.read(context));
+      await action(AppScope.read(context));
     } on DomainError {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(content: Text('No se pudo completar la acción.')),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
